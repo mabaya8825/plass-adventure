@@ -1,33 +1,73 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#386b55"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><title>PLASS Adventure</title><style>*{box-sizing:border-box}body{margin:0;background:#142b25;color:#fff;font:16px system-ui;display:grid;min-height:100dvh;place-items:center}main{width:min(100%,1000px);padding:12px}header,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}h1{font-size:22px}canvas{width:100%;display:block;border-radius:16px;background:#a9d9db;touch-action:none}button{background:#386b55;color:white;border:1px solid #8ab5a1;border-radius:14px;padding:12px;font:inherit;touch-action:none;user-select:none}footer{margin-top:12px}footer button{min-width:64px;min-height:58px;font-size:24px}p{color:#c4d9ce;font-size:14px}#status{min-height:24px;margin-top:12px}.level-controls{display:flex;flex-wrap:wrap;align-items:center;gap:20px;margin:12px 0}.level-controls label{display:flex;align-items:center;gap:8px}.level-controls select{font:inherit;padding:12px;border-radius:10px;max-width:100%;background:#edf3ef;color:#142b25}[hidden]{display:none!important}.story{text-align:center;padding:clamp(20px,5vw,50px);border:1px solid #719985;border-radius:20px;background:linear-gradient(145deg,#294d40,#142b25);margin:16px 0}.story h2{font-size:clamp(24px,5vw,42px);color:#ffe0a0}.story p{font-size:18px;line-height:1.6;max-width:620px;margin:16px auto}.story button{margin:10px;min-width:150px}.story svg{width:min(100%,480px);height:auto}</style><main><header><h1>PLASS Adventure</h1><button id="installApp">Get the App</button><button id="reset">Restart</button></header><section id="story" class="story"><svg viewBox="0 0 480 170" aria-hidden="true"><rect width="480" height="170" rx="15" fill="#779b9b"/><circle cx="385" cy="38" r="25" fill="#ffe3a1"/><path d="M0 145L100 50 200 145 300 65 480 145V170H0Z" fill="#527b6a"/><path d="M0 155Q120 105 240 155T480 155V170H0Z" fill="#315f50"/><g fill="#e1d4b4"><path d="M185 145V65H210V80H270V65H295V145Z"/><path d="M225 145V45H255V145Z"/></g><g fill="#915e4a"><path d="M180 65L197 40 215 65ZM220 45L240 12 260 45ZM265 65L282 40 300 65Z"/></g><path d="M230 145V117Q240 98 250 117V145Z" fill="#334c47"/></svg><h2 id="storyTitle">The Lost Light of Willow Kingdom</h2><p id="storyText">The kingdom’s protective lantern has gone dark, and the villages are in danger. Princess Elara is stranded in the mountain citadel. Cross ten lands, reach the citadel and bring the light home.</p><p id="storyGoal">Your mission: reach the final flag in all ten worlds and rescue the princess.</p><button id="begin">Begin Journey</button><button id="resume" hidden>Continue Journey</button></section><section id="playArea" hidden><p id="levelTitle"></p><div class="level-controls"><label>Level <select id="levelSelect" aria-label="Select level"></select></label> <button id="nextLevel" hidden>Next level →</button><button id="auto" aria-pressed="false">▶ Autoplay</button></div><div id="status" role="status"></div><canvas id="game" width="960" height="540" aria-label="Side scrolling adventure game"></canvas><footer><div><button data-key="left" aria-label="Move left">◀</button> <button data-key="right" aria-label="Move right">▶</button></div><button data-key="jump" aria-label="Jump">↑ Jump</button></footer><p>Keyboard: A/D or arrow keys, Space to jump. Mobile: hold the direction and tap Jump.</p></section></main><script>
-const c=document.getElementById('game'),g=c.getContext('2d'),status=document.getElementById('status'),keys={};let platforms=[[0,450,620,90],[720,450,520,90],[1340,450,600,90],[2040,450,660,90],[2800,450,800,90],[330,355,140,20],[850,340,160,20],[1500,335,170,20],[2200,330,180,20],[2990,330,160,20]];let spikes=[];let p,coins,checkpoint,won,cam=0,deaths;
-const names=["Emerald Valley","Pinewood Trail","Golden Hills","Rocky Ridge","Crystal Creek","Sunset Canyon","Silver Peaks","Mystic Forest","Storm Valley","Summit Run"];let level=0,unlocked=0;try{unlocked=Math.min(9,Math.max(0,Number(localStorage.getItem("plassAdventureUnlocked"))||0))}catch{}const selector=document.getElementById("levelSelect"),next=document.getElementById("nextLevel");function levelUI(){selector.replaceChildren(...names.map((n,i)=>{let o=document.createElement("option");o.value=i;o.textContent=(i+1)+". "+n+(i>unlocked?" 🔒":"");o.disabled=i>unlocked;return o}));selector.value=level;document.getElementById("levelTitle").textContent="Level "+(level+1)+" · "+names[level]+" · Reach the flag.";next.hidden=true}function loadLevel(i){level=i;reset();levelUI()}selector.onchange=()=>loadLevel(Number(selector.value));next.onclick=()=>loadLevel((level+1)%10);function reset(){platforms=[[0,450,620-level*5,90],[720,450,520-level*4,90],[1340,450,600-level*4,90],[2040,450,660-level*5,90],[2800,450,800,90],[330,355-level*2,140,20],[850,340-level*2,160,20],[1500,335-level*2,170,20],[2200,330-level*2,180,20],[2990,330-level*2,160,20]];spikes=[];next.hidden=true;p={x:70,y:400,v:0,ground:false};coins=[160,280,390,550,790,930,1040,1180,1420,1580,1740,1900,2120,2280,2440,2650,2870,3060,3190,3430].map(x=>({x,y:[390,930,1580,2280,3060].includes(x)?300:395,got:false}));checkpoint=70;won=false;deaths=0;cam=0;keys.left=keys.right=keys.jump=false}reset();levelUI();document.getElementById('reset').onclick=()=>{if(playing)reset()};
-let playing=false;let auto=false,finishTicks=0;const autoButton=document.getElementById("auto");function setAuto(v){auto=v;finishTicks=0;keys.left=keys.right=keys.jump=false;autoButton.textContent=v?"Ⅱ Pause Autoplay":"▶ Autoplay: OFF";autoButton.setAttribute("aria-pressed",String(v))}autoButton.onclick=()=>{if(!auto&&won)reset();setAuto(!auto)};let runCoins=0,runFalls=0,completed=new Set(),runStart=0;
+const c=document.getElementById('game'),g=c.getContext('2d'),status=document.getElementById('status'),keys={};let platforms=[[0,450,620,90],[720,450,520,90],[1340,450,600,90],[2040,450,660,90],[2800,450,800,90],[330,355,140,20],[850,340,160,20],[1500,335,170,20],[2200,330,180,20],[2990,330,160,20]];let spikes=[];let p,coins,checkpoint,won,cam=0,deaths,autoPlan=[],autoNotice='';
+const names=["Emerald Valley","Pinewood Trail","Golden Hills","Rocky Ridge","Crystal Creek","Sunset Canyon","Silver Peaks","Mystic Forest","Storm Valley","Summit Run"];let level=0,unlocked=0;try{unlocked=Math.min(9,Math.max(0,Number(localStorage.getItem("plassAdventureUnlocked"))||0))}catch{}const selector=document.getElementById("levelSelect"),next=document.getElementById("nextLevel");function levelUI(){selector.replaceChildren(...names.map((n,i)=>{let o=document.createElement("option");o.value=i;o.textContent=(i+1)+". "+n+(i>unlocked?" 🔒":"");o.disabled=i>unlocked;return o}));selector.value=level;document.getElementById("levelTitle").textContent="Level "+(level+1)+" · "+names[level]+" · Reach the flag.";next.hidden=true}function loadLevel(i){level=i;reset();levelUI()}selector.onchange=()=>loadLevel(Number(selector.value));next.onclick=()=>loadLevel((level+1)%10);function reset(){autoPlan=[];autoNotice='';platforms=[[0,450,620-level*5,90],[720,450,520-level*4,90],[1340,450,600-level*4,90],[2040,450,660-level*5,90],[2800,450,800,90],[330,355-level*2,140,20],[850,340-level*2,160,20],[1500,335-level*2,170,20],[2200,330-level*2,180,20],[2990,330-level*2,160,20]];spikes=[];next.hidden=true;p={x:70,y:400,v:0,ground:false};coins=[160,280,390,550,790,930,1040,1180,1420,1580,1740,1900,2120,2280,2440,2650,2870,3060,3190,3430].map(x=>({x,y:[390,930,1580,2280,3060].includes(x)?300:395,got:false}));checkpoint=70;won=false;deaths=0;cam=0;keys.left=keys.right=keys.jump=false}reset();levelUI();document.getElementById('reset').onclick=()=>{if(playing)reset()};
+let playing=false;let auto=false,finishTicks=0;const autoButton=document.getElementById("auto");function setAuto(v){auto=v;finishTicks=0;autoPlan=[];autoNotice='';keys.left=keys.right=keys.jump=false;autoButton.textContent=v?"Ⅱ Pause Autoplay":"▶ Autoplay: OFF";autoButton.setAttribute("aria-pressed",String(v))}autoButton.onclick=()=>{if(!auto&&won)reset();setAuto(!auto)};let runCoins=0,runFalls=0,completed=new Set(),runStart=0;
+const pickup=(x,y,q)=>Math.hypot(x+14-q.x,y+21-q.y)<38;
+function advanceMotion(s,dir,jump){
+ let x=Math.max(0,Math.min(3550,s.x+dir*5.5)),v=s.v,y=s.y,ground=false;
+ if(jump&&s.ground)v=-14;
+ const old=y+42;v+=.62;y+=v;
+ for(const [px,py,pw] of platforms)if(x+28>px&&x<px+pw&&old<=py+.1&&y+42>=py&&v>=0){y=py-42;v=0;ground=true}
+ return {x,y,v,ground,dead:y>570||spikes.some(z=>x+25>z&&x<z+30&&y+42>425&&y<450)};
+}
+// Search grounded positions using identical movement physics. Every proposed
+// action (including a drop or jump) must end on a safe platform.
+function routeTo(start,goal){
+ const hit=s=>goal?pickup(s.x,s.y,goal):s.x>3470&&s.ground;
+ const h=s=>Math.max(0,Math.abs(s.x+14-(goal?goal.x:3490))-(goal?38:20))/5.5;
+ const key=s=>s.x.toFixed(1)+':'+s.y.toFixed(1);
+ const heap=[],seen=new Map();
+ function push(n){heap.push(n);let i=heap.length-1;while(i){let j=(i-1)>>1;if(heap[j].rank<=n.rank)break;heap[i]=heap[j];i=j}heap[i]=n}
+ function pop(){let n=heap[0],v=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1].rank<heap[j].rank)j++;if(heap[j].rank>=v.rank)break;heap[i]=heap[j];i=j}heap[i]=v}return n}
+ function actions(n){
+   const opts=[[-1,false,80],[1,false,80],[0,true,0]];
+   for(const d of [-1,1])for(const hold of [8,16,24,32,40,80])opts.push([d,true,hold]);
+   for(const [dir,jump,hold] of opts){
+     let s=n.s,got=false,frames=[];
+     for(let t=0;t<90;t++){
+       let d=t<hold?dir:0,j=jump&&t===0;
+       s=advanceMotion(s,d,j);if(s.dead)break;
+       frames.push([d,j]);got=got||hit(s);
+       if(s.ground){
+         if(got){push({s,cost:n.cost+frames.length,rank:n.cost+frames.length,prev:n,frames,done:true});break}
+         const cost=n.cost+frames.length,k=key(s);
+         if(cost<(seen.get(k)??Infinity)){
+           seen.set(k,cost);push({s,cost,rank:cost+h(s),prev:n,frames});
+         }
+         break;
+       }
+     }
+   }
+ }
+ push({s:start,cost:0,rank:h(start),prev:null,frames:[]});
+ seen.set(key(start),0);
+ for(let iter=0;heap.length&&iter<8500;iter++){
+   const n=pop();
+   if(n.done){let chunks=[];for(let a=n;a.prev;a=a.prev)chunks.push(a.frames);return chunks.reverse().flat()}
+   if(n.cost!==seen.get(key(n.s)))continue;
+   actions(n);
+ }
+ return null;
+}
 function pilot(){
  if(!auto)return;
  keys.left=keys.right=keys.jump=false;
  if(won){if(++finishTicks>=120){if(level===9){showEnding();return}loadLevel(level+1);finishTicks=0}return}
- keys.right=true;
- if(!p.ground)return;
- const plat=platforms.find(([x,y,w])=>p.x+28>x&&p.x<x+w&&Math.abs(p.y+42-y)<1);
- if(!plat)return;
- const edge=plat[0]+plat[2];
- // Simulate the same discrete physics as step(), including elevated landings.
- function landing(delay){let x=p.x+delay*5.5,y=p.y,v=-14;
- if(x>=edge)return null;
- for(let t=0;t<90;t++){x+=5.5;const old=y+42;v+=.62;y+=v;
- for(const [px,py,pw] of platforms)if(x+28>px&&x<px+pw&&old<=py+.1&&y+42>=py&&v>=0)return {x,py,px};
- if(y>570)return null}return null}
- if(edge>=3600)return;
- if(edge-p.x<=110){
- const now=landing(0),later=landing(1);
- const safe=q=>q&&q.px!==plat[0]&&q.x>p.x;
- if(safe(now)&&(!safe(later)||edge-p.x<=22))keys.jump=true;
- else if(edge-p.x<=11)keys.jump=true;
+ if(!autoPlan.length){
+   if(!p.ground)return;
+   const remaining=coins.filter(q=>!q.got);
+   // Collect in course order; only aim for the flag after collecting every coin.
+   for(const goal of remaining.length?remaining:[null]){
+     const plan=routeTo(p,goal);
+     if(plan?.length){autoPlan=plan;break}
+   }
+   if(!autoPlan.length){setAuto(false);autoNotice='Autoplay paused: no safe route found.';return}
  }
+ const [dir,jump]=autoPlan.shift();keys.left=dir<0;keys.right=dir>0;keys.jump=jump;
 }
 const story=document.getElementById("story"),playArea=document.getElementById("playArea"),begin=document.getElementById("begin"),resume=document.getElementById("resume");resume.hidden=unlocked===0;function startJourney(i){runCoins=0;runFalls=0;completed.clear();runStart=Date.now();loadLevel(i);setAuto(false);playing=true;story.hidden=true;playArea.hidden=false}begin.onclick=()=>startJourney(0);resume.onclick=()=>startJourney(unlocked);function showEnding(){playing=false;setAuto(false);playArea.hidden=true;story.hidden=false;document.getElementById("storyTitle").textContent="The Kingdom Is Saved!";document.getElementById("storyText").textContent="You reached the mountain citadel, rescued Princess Elara and returned the protective lantern to Willow Kingdom. The villages glow again, and the people welcome you home as their hero.";document.getElementById("storyGoal").textContent="Journey complete • "+completed.size+"/10 worlds this run • "+runCoins+" coins • "+runFalls+" falls • "+Math.round((Date.now()-runStart)/1000)+" seconds.";begin.textContent="Begin a New Journey";resume.hidden=true}const map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'jump',w:'jump',' ':'jump'};addEventListener('keydown',e=>{if(playing&&map[e.key]){e.preventDefault();if(auto)setAuto(false);keys[map[e.key]]=true}});addEventListener('keyup',e=>{if(map[e.key])keys[map[e.key]]=false});addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();if(auto)setAuto(false);b.setPointerCapture(e.pointerId);keys[k]=true};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false});
-function die(){deaths++;runFalls++;p.x=checkpoint;p.y=390;p.v=0;p.ground=false}
-function step(){if(!playing)return;pilot();if(won)return;p.x=Math.max(0,Math.min(3550,p.x+((keys.right?1:0)-(keys.left?1:0))*5.5));if(keys.jump&&p.ground){p.v=-14;keys.jump=false}const old=p.y+42;p.v+=.62;p.y+=p.v;p.ground=false;for(const [x,y,w,h] of platforms){if(p.x+28>x&&p.x<x+w&&old<=y+.1&&p.y+42>=y&&p.v>=0){p.y=y-42;p.v=0;p.ground=true}}if(p.x>1400&&p.x<1480&&p.ground)checkpoint=1400;if(p.x>2820&&p.x<2900&&p.ground)checkpoint=2820;if(p.y>570||spikes.some(x=>p.x+25>x&&p.x<x+30&&p.y+42>425&&p.y<450))die();for(const q of coins)if(Math.hypot(p.x+14-q.x,p.y+21-q.y)<33)q.got=true;if(p.x>3470&&p.ground){won=true;runCoins+=coins.filter(q=>q.got).length;completed.add(level);unlocked=Math.max(unlocked,Math.min(9,level+1));try{localStorage.setItem("plassAdventureUnlocked",String(unlocked))}catch{}levelUI();next.hidden=false;next.textContent=level===9?"Play again":"Next level →";if(level===9&&!auto)showEnding();}cam=Math.max(0,Math.min(2640,p.x-300))}
+function die(){autoPlan=[];deaths++;runFalls++;p.x=checkpoint;p.y=390;p.v=0;p.ground=false;p.dead=false}
+function step(){if(!playing)return;pilot();if(won)return;const dir=(keys.right?1:0)-(keys.left?1:0),jump=keys.jump&&p.ground;if(jump)keys.jump=false;p=advanceMotion(p,dir,jump);if(p.x>1400&&p.x<1480&&p.ground)checkpoint=1400;if(p.x>2820&&p.x<2900&&p.ground)checkpoint=2820;if(p.dead)die();for(const q of coins)if(pickup(p.x,p.y,q))q.got=true;if(p.x>3470&&p.ground&&(!auto||coins.every(q=>q.got))){won=true;runCoins+=coins.filter(q=>q.got).length;completed.add(level);unlocked=Math.max(unlocked,Math.min(9,level+1));try{localStorage.setItem("plassAdventureUnlocked",String(unlocked))}catch{}levelUI();next.hidden=false;next.textContent=level===9?"Play again":"Next level →";if(level===9&&!auto)showEnding();}cam=Math.max(0,Math.min(2640,p.x-300))}
 const themes=[
 ['#8ed5ec','#f0f4c5','#a1cdb0','#568e68','#79553c','#65b84d'],
 ['#607f89','#c3d9c5','#759b8b','#244f46','#604737','#487a42'],
@@ -57,6 +97,6 @@ else if(level===7){g.fillStyle='#d8b4d9';g.fillRect(x-5,y-65,16,65);oval('#d780d
 else if(level===8){g.strokeStyle='#35363d';g.lineWidth=8;g.beginPath();g.moveTo(x,y);g.lineTo(x+5,y-90);g.lineTo(x-20,y-120);g.moveTo(x+4,y-60);g.lineTo(x+38,y-95);g.stroke()}
 else{oval('#ffffffbb',x,y-65,48,16);oval('#ffffffbb',x-12,y-80,25,22);}}
 function draw(){scenery();g.save();g.translate(-cam,0);for(let x=80;x<3600;x+=level===1?105:level===2?230:170)decoration(x);const t=themes[level];for(const [x,y,w,h] of platforms){if(level===9){poly(t[4],[[x,y],[x+w,y],[x+w*.7,y+Math.min(h,80)],[x+w*.3,y+Math.min(h,80)]]);}else{g.fillStyle=t[4];g.fillRect(x,y,w,h);for(let k=x+18;k<x+w-8;k+=45){g.fillStyle='#ffffff18';g.fillRect(k,y+22,18,4)}}g.fillStyle=t[5];g.fillRect(x,y,w,12)}
-for(const x of spikes){g.fillStyle='#773d43';g.beginPath();g.moveTo(x,450);g.lineTo(x+15,420);g.lineTo(x+30,450);g.fill()}for(const q of coins)if(!q.got){g.fillStyle='#ffcf51';g.strokeStyle='#b77b26';g.lineWidth=3;g.beginPath();g.arc(q.x,q.y,11,0,7);g.fill();g.stroke()}for(const x of [1400,2820,3490]){g.fillStyle='#eee';g.fillRect(x,350,5,100);g.fillStyle=x===3490?'#ffca58':checkpoint>=x?'#68e2a0':'#f2f2f2';g.fillRect(x+5,350,45,28)}g.fillStyle='#263e38';g.fillRect(p.x+3,p.y+20,24,22);g.fillStyle='#e9b48a';g.beginPath();g.arc(p.x+15,p.y+11,11,0,7);g.fill();g.fillStyle='#f2d26d';g.fillRect(p.x,p.y,30,6);g.restore();status.textContent=(auto?'Autoplay · ':'Manual · ')+(won?'Level complete! · ':'')+'Coins '+coins.filter(q=>q.got).length+'/'+coins.length+' · Falls '+deaths+' · Checkpoint '+(checkpoint===70?0:checkpoint===1400?1:2);if(won){g.fillStyle='#142b25dd';g.fillRect(220,180,520,150);g.fillStyle='white';g.textAlign='center';g.font='bold 36px system-ui';g.fillText(level===9?'Journey complete!':'World complete!',480,245);g.font='20px system-ui';g.fillText(level===9?'All levels completed!':auto?'Next world starting shortly…':'Select Next level to continue.',480,285)}}
+for(const x of spikes){g.fillStyle='#773d43';g.beginPath();g.moveTo(x,450);g.lineTo(x+15,420);g.lineTo(x+30,450);g.fill()}for(const q of coins)if(!q.got){g.fillStyle='#ffcf51';g.strokeStyle='#b77b26';g.lineWidth=3;g.beginPath();g.arc(q.x,q.y,11,0,7);g.fill();g.stroke()}for(const x of [1400,2820,3490]){g.fillStyle='#eee';g.fillRect(x,350,5,100);g.fillStyle=x===3490?'#ffca58':checkpoint>=x?'#68e2a0':'#f2f2f2';g.fillRect(x+5,350,45,28)}g.fillStyle='#263e38';g.fillRect(p.x+3,p.y+20,24,22);g.fillStyle='#e9b48a';g.beginPath();g.arc(p.x+15,p.y+11,11,0,7);g.fill();g.fillStyle='#f2d26d';g.fillRect(p.x,p.y,30,6);g.restore();status.textContent=(autoNotice?autoNotice+' · ':auto?'Autoplay · ':'Manual · ')+(won?'Level complete! · ':'')+'Coins '+coins.filter(q=>q.got).length+'/'+coins.length+' · Falls '+deaths+' · Checkpoint '+(checkpoint===70?0:checkpoint===1400?1:2);if(won){g.fillStyle='#142b25dd';g.fillRect(220,180,520,150);g.fillStyle='white';g.textAlign='center';g.font='bold 36px system-ui';g.fillText(level===9?'Journey complete!':'World complete!',480,245);g.font='20px system-ui';g.fillText(level===9?'All levels completed!':auto?'Next world starting shortly…':'Select Next level to continue.',480,285)}}
 let last=0,acc=0;function loop(t){acc+=Math.min(100,t-(last||t));last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 let installPrompt;const installButton=document.getElementById('installApp');window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});installButton.onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else alert('Open your browser menu and choose Install app or Add to Home screen. On iPhone, use Safari Share → Add to Home Screen.')};window.addEventListener('appinstalled',()=>{installButton.hidden=true});if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)installButton.hidden=true;if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);</script></html>
